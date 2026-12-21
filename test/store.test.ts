@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { analyzeHeuristically } from "../src/analysis/heuristic.js";
-import type { AutopsyRequest } from "../src/domain/types.js";
+import type { Autopsy, AutopsyRequest } from "../src/domain/types.js";
 import { MemoryStore, weekStart } from "../src/store/memory.js";
 import { PostgresStore } from "../src/store/postgres.js";
 import type { Store } from "../src/store/types.js";
@@ -31,11 +31,17 @@ function contract(name: string, make: () => Store) {
     it("claims each due job exactly once, even with concurrent workers", async () => {
       const ids = new Set<string>();
       for (let i = 0; i < 6; i++) ids.add((await store.enqueue(req(100 + i))).autopsy.id);
-      const claimed = (await Promise.all(Array.from({ length: 20 }, () => store.claimNext()))).filter((j) => j && ids.has(j.id));
+      // A racing claim may come back empty while jobs remain (Postgres re-checks the row after
+      // taking the lock), so the worker simply polls again. What must never happen is a double claim.
+      const claimed: Autopsy[] = [];
+      for (let round = 0; round < 10 && claimed.length < ids.size; round++) {
+        const batch = await Promise.all(Array.from({ length: 20 }, () => store.claimNext()));
+        claimed.push(...batch.filter((j): j is Autopsy => Boolean(j && ids.has(j.id))));
+      }
       expect(claimed).toHaveLength(6);
-      expect(new Set(claimed.map((j) => j!.id)).size).toBe(6);
-      expect(claimed.every((j) => j!.status === "running" && j!.attempts === 1)).toBe(true);
-      for (const j of claimed) await store.update(j!.id, { status: "failed", error: "test" });
+      expect(new Set(claimed.map((j) => j.id)).size).toBe(6);
+      expect(claimed.every((j) => j.status === "running" && j.attempts === 1)).toBe(true);
+      for (const j of claimed) await store.update(j.id, { status: "failed", error: "test" });
     });
 
     it("does not claim a job scheduled for later", async () => {

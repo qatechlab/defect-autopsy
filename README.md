@@ -20,18 +20,21 @@ This repository contains the idea in two forms:
 
 [`docs/from-n8n-to-app.md`](docs/from-n8n-to-app.md) maps every n8n node to the code that replaced it and explains what the port added.
 
-## Try it in one minute
-
-No API keys, database or GitHub access needed. This runs five sample bugs through the offline analyzer.
+## Install
 
 ```bash
-git clone https://github.com/OWNER/defect-autopsy.git
-cd defect-autopsy
-npm install
-npm run demo
+npm install defect-autopsy
 ```
 
-You get a report per bug, then the escape profile:
+Node 22 or newer. No API key, database or GitHub access is needed to start: without a key the offline analyzer runs.
+
+## Try it in one minute
+
+```bash
+npx defect-autopsy demo
+```
+
+This runs five sample bugs and prints a report for each, then the escape profile:
 
 ```
 ## Defect autopsy: Quarantined test
@@ -43,28 +46,58 @@ You get a report per bug, then the escape profile:
 ...
 ```
 
-## Run the app
+## Use it in your application
 
-```bash
-npm run dev                      # http://localhost:8080, in-memory store
-# or, with Postgres:
-docker compose up --build        # http://localhost:8080
+```ts
+import { autopsy } from "defect-autopsy";
+
+const { analysis, report, analyzer } = await autopsy({
+  bug: { title: "Checkout total goes negative with a 100% coupon and store credit" },
+  changedFiles: [{ path: "src/checkout/pricing.ts", patch: "-  return subtotal - discount - credit;\n+  return Math.max(0, subtotal - discount - credit);" }],
+  relatedTests: [{ path: "src/checkout/pricing.test.ts", content: "..." }],
+});
+
+analysis.primaryGap;          // "MISSING_EDGE_CASE"
+analysis.suggestedTest.code;  // the regression test to add
+report;                       // markdown, ready for an issue comment or Slack
 ```
 
-Open the dashboard, press **Load sample**, then **Run autopsy**.
+Or point it at a GitHub issue and let it collect the evidence. It reads the fix PR, the diff and the pre-fix tests:
 
-Add Claude for real analysis and a complete, runnable regression test in place of the offline skeleton:
+```ts
+import { autopsyGitHubIssue } from "defect-autopsy";
 
-```bash
-export ANTHROPIC_API_KEY=...     # from https://platform.claude.com
-npm run dev
+const result = await autopsyGitHubIssue(
+  { owner: "your-org", repo: "your-repo", issue: 123 },
+  { githubToken: process.env.GITHUB_TOKEN, comment: false },
+);
 ```
 
-Analyse a real issue from the command line. It reads from GitHub and never posts anything:
+Set `ANTHROPIC_API_KEY` (or pass `anthropicApiKey`) to analyse with Claude and get a complete, runnable regression test in place of the offline skeleton.
+
+The same thing from a terminal, which never posts anything:
 
 ```bash
-export GITHUB_TOKEN=...          # needs read access to the repo
-npm run cli -- analyze your-org/your-repo#123
+GITHUB_TOKEN=... npx defect-autopsy analyze your-org/your-repo#123
+npx defect-autopsy analyze --file evidence.json
+```
+
+Other exports: `analyzeHeuristically`, `collectGitHubEvidence`, `renderReport`, `TAXONOMY`, `verifyGitHubSignature`, and `buildApp` / `startServer` to embed the whole service. Types ship with the package.
+
+## Run it as a service
+
+The package also contains the full service: API, durable queue, dashboard and GitHub webhook.
+
+```bash
+npx defect-autopsy serve          # http://localhost:8080, in-memory store
+```
+
+Open the dashboard, press **Load sample**, then **Run autopsy**. For Postgres, clone the repository and use the compose file:
+
+```bash
+git clone https://github.com/qatechlab/defect-autopsy.git
+cd defect-autopsy
+docker compose up --build         # http://localhost:8080
 ```
 
 ## Connect it to a repository
@@ -127,11 +160,17 @@ flowchart LR
 ## Develop
 
 ```bash
+npm install
+npm run dev          # service with reload
 npm test             # unit and API tests, in-memory store
 TEST_DATABASE_URL=postgres://... npm test   # also runs the store contract against Postgres
 npm run typecheck
 npm run build
 ```
+
+## Releasing
+
+Pushing a tag such as `v0.1.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which tests, builds and publishes to npm. It needs an `NPM_TOKEN` repository secret. To publish by hand: `npm login && npm publish`.
 
 ## Configuration
 

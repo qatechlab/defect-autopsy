@@ -11,6 +11,7 @@ import { MemoryStore } from "./store/memory.js";
 
 const USAGE = `defect-autopsy <command>
 
+  serve                      Start the API, dashboard and worker (configure with environment variables)
   demo                       Run the bundled sample bugs offline and print each autopsy
   analyze <owner/repo#123>   Autopsy a GitHub issue (uses GITHUB_TOKEN, never posts a comment)
   analyze --file <path>      Autopsy an evidence JSON file (see fixtures/demo)
@@ -51,6 +52,16 @@ async function loadEvidenceFile(path: string): Promise<AutopsyRequest> {
 
 async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
+  if (command === "serve") {
+    const { startServer } = await import("./server/start.js");
+    const server = await startServer();
+    await new Promise<void>((resolve) => {
+      const stop = () => void server.stop().then(resolve);
+      process.once("SIGTERM", stop);
+      process.once("SIGINT", stop);
+    });
+    return 0;
+  }
   if (command === "demo") {
     const here = dirname(fileURLToPath(import.meta.url));
     const dir = join(here, "..", "fixtures", "demo");

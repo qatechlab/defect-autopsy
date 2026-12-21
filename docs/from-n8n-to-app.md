@@ -30,6 +30,7 @@ The n8n workflow in [`n8n/`](../n8n/) came first. It proves the idea end to end 
 | Duplicate deliveries | Each delivery runs again | One autopsy per bug (unique key) |
 | Concurrency | n8n queue mode needed | `SKIP LOCKED` claim, run any number of replicas |
 | Secrets | Stored in the Config node or n8n credentials | Environment variables only |
+| Install | Import the JSON into n8n | `npm install defect-autopsy`, as a library, a CLI or a service |
 | Tests | Manual runs | Unit, API and store contract tests in CI |
 | Offline use | Needs GitHub, Claude and Postgres | `npm run demo` needs nothing |
 | Trends | Raw table | `/api/insights` and the dashboard |

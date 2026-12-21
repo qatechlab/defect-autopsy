@@ -2,16 +2,8 @@
   "name": "defect-autopsy",
   "version": "0.1.0",
   "description": "Explains why a production bug escaped your tests, classifies the test gap, and drafts the missing regression test.",
-  "main": "dist/index.js",
-  "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "start": "node dist/index.js",
-    "build": "tsc -p tsconfig.json && cp -r src/server/public dist/server/ && cp -r migrations dist/",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
-    "demo": "tsx src/cli.ts demo",
-    "cli": "tsx src/cli.ts"
-  },
+  "type": "module",
+  "license": "MIT",
   "keywords": [
     "qa",
     "testing",
@@ -21,8 +13,50 @@
     "regression-test",
     "claude"
   ],
-  "author": "",
-  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qatechlab/defect-autopsy.git"
+  },
+  "homepage": "https://github.com/qatechlab/defect-autopsy#readme",
+  "bugs": {
+    "url": "https://github.com/qatechlab/defect-autopsy/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "defect-autopsy": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "fixtures",
+    "n8n",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "dev": "tsx watch src/cli.ts serve",
+    "start": "node dist/cli.js serve",
+    "build": "rm -rf dist && tsc -p tsconfig.json && cp -r src/server/public dist/server/ && cp -r migrations dist/",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "demo": "tsx src/cli.ts demo",
+    "cli": "tsx src/cli.ts",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "fastify": "^5.12.10",
@@ -38,12 +72,5 @@
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
-  },
-  "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
-  "bin": {
-    "defect-autopsy": "dist/cli.js"
   }
 }

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Defect Autopsy</title>
+<style>
+  :root { --bg:#f6f5f1; --panel:#fff; --ink:#1c1b19; --muted:#6b675f; --line:#e2dfd6; --accent:#b3261e; --ok:#1d6b45; --warn:#9a6200; --bar:#33475b; --code:#f1efe8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151412; --panel:#1e1d1a; --ink:#ece9e1; --muted:#a09b90; --line:#33312c; --accent:#ff8a80; --ok:#7bd3a4; --warn:#f0b955; --bar:#8fb0d1; --code:#262521; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding:20px 28px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  h1 { font:600 20px/1.2 ui-serif, Georgia, serif; margin:0; letter-spacing:.01em; }
+  header p { margin:0; color:var(--muted); }
+  main { padding:24px 28px 60px; max-width:1240px; margin:0 auto; display:grid; gap:20px; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); }
+  @media (max-width: 900px) { main { grid-template-columns:1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; min-width:0; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 12px; font-weight:600; }
+  .tiles { display:flex; gap:28px; flex-wrap:wrap; }
+  .tile b { display:block; font:600 28px/1.1 ui-serif, Georgia, serif; }
+  .tile span { color:var(--muted); font-size:13px; }
+  .bars { display:grid; gap:8px; }
+  .bar { display:grid; grid-template-columns:170px 1fr 28px; gap:10px; align-items:center; font-size:13px; }
+  .bar i { display:block; height:10px; background:var(--bar); border-radius:2px; min-width:2px; }
+  .bar em { font-style:normal; text-align:right; font-variant-numeric:tabular-nums; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; font-weight:600; color:var(--muted); font-size:12px; padding:6px 8px; border-bottom:1px solid var(--line); }
+  td { padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr.row { cursor:pointer; } tr.row:hover td, tr.sel td { background:var(--code); }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; border:1px solid var(--line); font-size:12px; white-space:nowrap; }
+  .done { color:var(--ok); } .failed { color:var(--accent); } .queued, .running { color:var(--warn); }
+  pre { background:var(--code); padding:12px; border-radius:6px; overflow:auto; font:13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; margin:8px 0; }
+  code { font:13px ui-monospace, SFMono-Regular, Menlo, monospace; background:var(--code); padding:1px 4px; border-radius:3px; overflow-wrap:anywhere; }
+  ul { margin:6px 0 12px; padding-left:20px; } li { margin:3px 0; }
+  h3 { font-size:14px; margin:16px 0 4px; }
+  .lead { font:500 18px/1.35 ui-serif, Georgia, serif; margin:4px 0 6px; }
+  .muted { color:var(--muted); } .full { grid-column:1 / -1; }
+  button, input, textarea { font:inherit; color:inherit; }
+  button { background:var(--ink); color:var(--bg); border:0; border-radius:6px; padding:7px 14px; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--ink); border:1px solid var(--line); }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, tr.row:focus-visible { outline:2px solid var(--bar); outline-offset:2px; }
+  textarea, input { width:100%; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:8px; }
+  textarea { min-height:150px; font:13px/1.4 ui-monospace, Menlo, monospace; }
+  .rowflex { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  #msg { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Defect Autopsy</h1>
+  <p>Why did this bug escape the tests, and what closes the gap?</p>
+</header>
+<main>
+  <section class="full">
+    <h2>Escape profile</h2>
+    <div class="tiles" id="tiles"></div>
+  </section>
+  <section>
+    <h2>Why defects escape</h2>
+    <div class="bars" id="bars"><span class="muted">No completed autopsies yet.</span></div>
+    <h2 style="margin-top:22px">Files that keep escaping untested</h2>
+    <ul id="files"><li class="muted">None yet.</li></ul>
+  </section>
+  <section>
+    <h2>Autopsies</h2>
+    <table>
+      <thead><tr><th>Bug</th><th>Gap</th><th>Status</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="3" class="muted">Nothing yet. Submit one below, or run <code>npm run demo</code>.</td></tr></tbody>
+    </table>
+  </section>
+  <section class="full" id="detail" hidden></section>
+  <section class="full">
+    <h2>Run an autopsy</h2>
+    <p class="muted" style="margin-top:0">Paste a request as JSON. Use <code>{"kind":"github","owner":"…","repo":"…","issue":123}</code> for a GitHub issue, or inline evidence as in the sample.</p>
+    <textarea id="payload" spellcheck="false" aria-label="Autopsy request JSON"></textarea>
+    <div class="rowflex">
+      <button id="submit">Run autopsy</button>
+      <button class="ghost" id="sample">Load sample</button>
+      <input id="token" type="password" placeholder="API token (only if the server sets API_TOKEN)" style="max-width:340px" aria-label="API token">
+      <span id="msg" role="status"></span>
+    </div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, kids = []) => {
+  const n = Object.assign(document.createElement(tag), props);
+  for (const k of [].concat(kids)) n.append(k);
+  return n;
+};
+let taxonomy = {}, selected = null;
+$("token").value = sessionStorage.getItem("token") || "";
+$("token").addEventListener("change", () => { sessionStorage.setItem("token", $("token").value); refresh(); });
+
+async function api(path, init = {}) {
+  const headers = { ...(init.body ? { "content-type": "application/json" } : {}) };
+  if ($("token").value) headers.authorization = "Bearer " + $("token").value;
+  const res = await fetch("/api" + path, { ...init, headers });
+  if (res.status === 401) throw new Error("This server needs an API token. Enter it below.");
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ("Request failed: " + res.status));
+  return data;
+}
+const label = (gap) => (taxonomy[gap] && taxonomy[gap].label) || gap || "—";
+
+async function refresh() {
+  try {
+    if (!Object.keys(taxonomy).length) taxonomy = await api("/taxonomy");
+    const [ins, list] = await Promise.all([api("/insights"), api("/autopsies?limit=50")]);
+    $("msg").textContent = "";
+    const top = ins.byGap[0];
+    $("tiles").replaceChildren(
+      el("div", { className: "tile" }, [el("b", { textContent: String(ins.total) }), el("span", { textContent: "escaped defects analysed" })]),
+      el("div", { className: "tile" }, [el("b", { textContent: top ? label(top.gap) : "—" }), el("span", { textContent: "most common reason" })]),
+      el("div", { className: "tile" }, [el("b", { textContent: top ? Math.round((top.count / ins.total) * 100) + "%" : "—" }), el("span", { textContent: "of escapes share that reason" })]),
+    );
+    if (ins.byGap.length) {
+      const max = Math.max(...ins.byGap.map((g) => g.count));
+      $("bars").replaceChildren(...ins.byGap.map((g) => el("div", { className: "bar", title: (taxonomy[g.gap] || {}).meaning || "" }, [
+        el("span", { textContent: label(g.gap) }),
+        el("i", { style: "width:" + (g.count / max) * 100 + "%" }),
+        el("em", { textContent: String(g.count) }),
+      ])));
+    }
+    if (ins.topUntestedFiles.length) {
+      $("files").replaceChildren(...ins.topUntestedFiles.map((f) => el("li", {}, [el("code", { textContent: f.file }), " × " + f.count])));
+    }
+    if (list.items.length) {
+      $("rows").replaceChildren(...list.items.map((a) => {
+        const tr = el("tr", { className: "row" + (a.id === selected ? " sel" : ""), tabIndex: 0 }, [
+          el("td", { textContent: a.title }),
+          el("td", {}, a.primaryGap ? el("span", { className: "pill", textContent: label(a.primaryGap) }) : "—"),
+          el("td", { className: a.status, textContent: a.status }),
+        ]);
+        const open = () => show(a.id);
+        tr.addEventListener("click", open);
+        tr.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
+        return tr;
+      }));
+    }
+  } catch (err) { $("msg").textContent = err.message; }
+}
+
+async function show(id) {
+  selected = id;
+  const a = await api("/autopsies/" + id);
+  const d = $("detail");
+  d.hidden = false;
+  const kids = [el("h2", { textContent: "Autopsy" })];
+  const title = a.bugUrl && /^https:\/\//.test(a.bugUrl) ? el("a", { href: a.bugUrl, textContent: a.title, rel: "noopener", target: "_blank" }) : a.title;
+  kids.push(el("div", { className: "muted" }, [title, " · " + a.externalId]));
+  if (a.analysis) {
+    const x = a.analysis;
+    kids.push(el("p", { className: "lead", textContent: label(x.primaryGap) + " (" + Math.round(x.confidence * 100) + "% confidence)" }));
+    kids.push(el("p", { textContent: x.summary }));
+    const list = (h, items, code) => items.length && kids.push(el("h3", { textContent: h }), el("ul", {}, items.map((t) => el("li", {}, code ? el("code", { textContent: t }) : t))));
+    list("Evidence", x.rationale);
+    list("Changed files with no test", x.untestedFiles, true);
+    list("Tests that should have caught it", x.suspectTests, true);
+    kids.push(el("h3", { textContent: "Suggested regression test (" + x.suggestedTest.framework + ")" }), el("code", { textContent: x.suggestedTest.path }), el("pre", { textContent: x.suggestedTest.code }));
+    list("Prevent the next one", x.preventionActions);
+    kids.push(el("p", { className: "muted", textContent: "Analyzer: " + a.analyzer + (x.secondaryGaps.length ? " · Also: " + x.secondaryGaps.map(label).join(", ") : "") }));
+  } else {
+    kids.push(el("p", { textContent: "Status: " + a.status + (a.error ? " — " + a.error : "") }));
+  }
+  if (a.error && a.analysis) kids.push(el("p", { className: "muted", textContent: "Note: " + a.error }));
+  const rerun = el("button", { className: "ghost", textContent: "Run again" });
+  rerun.addEventListener("click", async () => { await api("/autopsies/" + id + "/rerun", { method: "POST" }); refresh(); });
+  kids.push(rerun);
+  d.replaceChildren(...kids);
+  d.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  refresh();
+}
+
+const SAMPLE = {
+  kind: "inline",
+  evidence: {
+    source: "manual", externalId: "sample-" + Date.now(),
+    bug: { title: "Checkout total is negative when a 100% coupon is combined with store credit", body: "Customers with a 100% coupon and store credit were charged -$12.00 and received a refund.\n\nat applyCredit (src/checkout/pricing.ts:48:11)", labels: ["escaped-defect", "sev1"] },
+    fix: { title: "Clamp order total at zero after credits", body: "Fixes the negative total." },
+    changedFiles: [{ path: "src/checkout/pricing.ts", status: "modified", patch: "@@ -45,7 +45,7 @@\n-  return subtotal - discount - credit;\n+  return Math.max(0, subtotal - discount - credit);" }],
+    testInventory: ["src/checkout/pricing.test.ts", "src/cart/cart.test.ts"],
+    relatedTests: [{ path: "src/checkout/pricing.test.ts", content: "import { describe, it, expect } from 'vitest';\nimport { total } from './pricing';\n\ndescribe('total', () => {\n  it('applies a coupon', () => {\n    expect(total(100, 10, 0)).toBe(90);\n  });\n});" }],
+  },
+};
+$("sample").addEventListener("click", () => { SAMPLE.evidence.externalId = "sample-" + Date.now(); $("payload").value = JSON.stringify(SAMPLE, null, 2); });
+$("submit").addEventListener("click", async () => {
+  try {
+    const body = JSON.parse($("payload").value);
+    const res = await api("/autopsies", { method: "POST", body: JSON.stringify(body) });
+    $("msg").textContent = res.created ? "Queued. It appears above when done." : "This bug was already analysed.";
+    selected = res.id;
+    setTimeout(() => show(res.id).catch(() => {}), 1500);
+  } catch (err) { $("msg").textContent = err.message.startsWith("Unexpected") || err instanceof SyntaxError ? "That is not valid JSON." : err.message; }
+});
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

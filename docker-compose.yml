@@ -1,0 +1,56 @@
+# docker compose up --build          -> app + Postgres on http://localhost:8080
+# docker compose --profile n8n up    -> also starts n8n on http://localhost:5678 with the workflow imported
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: autopsy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-autopsy}
+      POSTGRES_DB: autopsy
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./n8n/schema.sql:/docker-entrypoint-initdb.d/10-n8n-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autopsy -d autopsy"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://autopsy:${POSTGRES_PASSWORD:-autopsy}@postgres:5432/autopsy
+      API_TOKEN: ${API_TOKEN:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      TRIGGER_LABEL: ${TRIGGER_LABEL:-escaped-defect}
+      PUBLISH_GITHUB_COMMENT: ${PUBLISH_GITHUB_COMMENT:-false}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      ANALYZER: ${ANALYZER:-auto}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
+    ports:
+      - "8080:8080"
+
+  n8n:
+    profiles: ["n8n"]
+    image: docker.n8n.io/n8nio/n8n:latest
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      N8N_HOST: localhost
+      WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://localhost:5678/}
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8ndata:/home/node/.n8n
+      - ./n8n:/workflows:ro
+    entrypoint: ["/bin/sh", "-c", "n8n import:workflow --input=/workflows/escaped-defect-autopsy.workflow.json && exec n8n start"]
+
+volumes:
+  pgdata:
+  n8ndata:

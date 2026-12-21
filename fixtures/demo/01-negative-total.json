@@ -1,0 +1,35 @@
+{
+  "source": "demo",
+  "externalId": "shop/web#812",
+  "bug": {
+    "title": "Checkout total goes negative when a 100% coupon is combined with store credit",
+    "body": "Customers holding a 100% coupon and store credit were charged -$12.00 and our payment provider issued refunds.\n\nSteps: add a $20 item, apply coupon FREE100, apply $12 store credit.\n\nTypeError-free, the total is just wrong.\n  at applyCredit (src/checkout/pricing.ts:48:11)",
+    "url": "https://github.com/example/shop/issues/812",
+    "labels": [
+      "escaped-defect",
+      "sev1"
+    ]
+  },
+  "fix": {
+    "title": "Clamp order total at zero after credits",
+    "body": "Fixes #812. The total was never clamped after store credit."
+  },
+  "changedFiles": [
+    {
+      "path": "src/checkout/pricing.ts",
+      "status": "modified",
+      "patch": "@@ -45,7 +45,7 @@ export function total(subtotal: number, discount: number, credit: number) {\n-  return subtotal - discount - credit;\n+  return Math.max(0, subtotal - discount - credit);\n }"
+    }
+  ],
+  "testInventory": [
+    "src/checkout/pricing.test.ts",
+    "src/cart/cart.test.ts",
+    "src/checkout/tax.test.ts"
+  ],
+  "relatedTests": [
+    {
+      "path": "src/checkout/pricing.test.ts",
+      "content": "import { describe, it, expect } from 'vitest';\nimport { total } from './pricing';\n\ndescribe('total', () => {\n  it('applies a coupon', () => {\n    expect(total(100, 10, 0)).toBe(90);\n  });\n  it('applies store credit', () => {\n    expect(total(100, 0, 25)).toBe(75);\n  });\n});\n"
+    }
+  ]
+}

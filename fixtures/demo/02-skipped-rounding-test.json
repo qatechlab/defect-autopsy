@@ -1,0 +1,33 @@
+{
+  "source": "demo",
+  "externalId": "shop/web#840",
+  "bug": {
+    "title": "Invoices show 0.1 + 0.2 style rounding errors for JPY orders",
+    "body": "Japanese customers see totals such as 1000.0000001 on PDF invoices.",
+    "url": "https://github.com/example/shop/issues/840",
+    "labels": [
+      "escaped-defect"
+    ]
+  },
+  "fix": {
+    "title": "Round invoice totals using currency minor units",
+    "body": "Fixes #840."
+  },
+  "changedFiles": [
+    {
+      "path": "src/billing/invoice.service.js",
+      "status": "modified",
+      "patch": "@@ -20,5 +20,6 @@\n-  const total = lines.reduce((s, l) => s + l.amount, 0);\n+  const sum = lines.reduce((s, l) => s + l.amount, 0);\n+  const total = roundToMinorUnits(sum, currency);"
+    }
+  ],
+  "testInventory": [
+    "src/billing/__tests__/invoice.test.js",
+    "src/billing/__tests__/tax.test.js"
+  ],
+  "relatedTests": [
+    {
+      "path": "src/billing/__tests__/invoice.test.js",
+      "content": "const { buildInvoice } = require('../invoice.service');\n\ndescribe('buildInvoice', () => {\n  it('sums line items', () => {\n    expect(buildInvoice([{ amount: 5 }, { amount: 7 }], 'USD').total).toBe(12);\n  });\n\n  // flaky on CI since the Node upgrade, see #655\n  it.skip('rounds zero-decimal currencies', () => {\n    expect(buildInvoice([{ amount: 0.1 }, { amount: 0.2 }], 'JPY').total).toBe(0);\n  });\n});\n"
+    }
+  ]
+}

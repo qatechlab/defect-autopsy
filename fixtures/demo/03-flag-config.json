@@ -1,0 +1,28 @@
+{
+  "source": "demo",
+  "externalId": "shop/platform#93",
+  "bug": {
+    "title": "New recommendations panel shown to all users in production",
+    "body": "The panel was meant for 5% of users. In production everyone saw it and the recommendations service fell over.",
+    "url": "https://github.com/example/platform/issues/93",
+    "labels": [
+      "escaped-defect",
+      "incident"
+    ]
+  },
+  "fix": {
+    "title": "Set recommendations rollout to 5 in production values",
+    "body": "Fixes #93. Staging values were correct; production values had rollout: 100."
+  },
+  "changedFiles": [
+    {
+      "path": "deploy/helm/values-production.yaml",
+      "status": "modified",
+      "patch": "@@ -31,3 +31,3 @@ featureFlags:\n   recommendationsPanel:\n-    rollout: 100\n+    rollout: 5"
+    }
+  ],
+  "testInventory": [
+    "services/web/src/flags/flags.test.ts"
+  ],
+  "relatedTests": []
+}

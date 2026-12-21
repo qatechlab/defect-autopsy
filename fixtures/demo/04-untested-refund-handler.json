@@ -1,0 +1,34 @@
+{
+  "source": "demo",
+  "externalId": "pay/api#377",
+  "bug": {
+    "title": "Duplicate refunds issued when the payment provider retries a webhook",
+    "body": "Provider retried refund.created three times after a slow response and we refunded the customer three times.\n\nFile \"app/webhooks/refund_handler.py\", line 41, in handle_refund",
+    "url": "https://github.com/example/pay/issues/377",
+    "labels": [
+      "escaped-defect",
+      "sev1"
+    ]
+  },
+  "fix": {
+    "title": "Make refund webhook idempotent on event id",
+    "body": "Fixes #377."
+  },
+  "changedFiles": [
+    {
+      "path": "app/webhooks/refund_handler.py",
+      "status": "modified",
+      "patch": "@@ -38,6 +38,9 @@ def handle_refund(event):\n+    if RefundEvent.objects.filter(event_id=event.id).exists():\n+        return\n+    RefundEvent.objects.create(event_id=event.id)\n     issue_refund(event.payment_id, event.amount)"
+    },
+    {
+      "path": "app/models/refund_event.py",
+      "status": "added",
+      "patch": "@@ -0,0 +1,5 @@\n+class RefundEvent(models.Model):\n+    event_id = models.CharField(max_length=64, unique=True)"
+    }
+  ],
+  "testInventory": [
+    "tests/test_payments.py",
+    "tests/test_checkout.py"
+  ],
+  "relatedTests": []
+}

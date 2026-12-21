@@ -1,0 +1,32 @@
+{
+  "source": "demo",
+  "externalId": "hr/app#1204",
+  "bug": {
+    "title": "Shift reminders sent an hour late after the daylight saving change",
+    "body": "Every user in the Europe/Berlin timezone received reminders one hour late on the Monday after DST ended. Tests all use UTC fixtures.",
+    "url": "https://github.com/example/hr/issues/1204",
+    "labels": [
+      "escaped-defect"
+    ]
+  },
+  "fix": {
+    "title": "Compute reminder time in the user's zone",
+    "body": "Fixes #1204."
+  },
+  "changedFiles": [
+    {
+      "path": "src/reminders/schedule.ts",
+      "status": "modified",
+      "patch": "@@ -12,4 +12,4 @@\n-  const at = new Date(shift.start.getTime() - 3600_000);\n+  const at = DateTime.fromJSDate(shift.start, { zone: user.timezone }).minus({ hours: 1 }).toJSDate();"
+    }
+  ],
+  "testInventory": [
+    "src/reminders/schedule.test.ts"
+  ],
+  "relatedTests": [
+    {
+      "path": "src/reminders/schedule.test.ts",
+      "content": "import { describe, it, expect } from 'vitest';\nimport { reminderTime } from './schedule';\n\ndescribe('reminderTime', () => {\n  it('is one hour before the shift', () => {\n    const shift = { start: new Date('2026-06-01T09:00:00Z') };\n    expect(reminderTime(shift, { timezone: 'UTC' }).toISOString()).toBe('2026-06-01T08:00:00.000Z');\n  });\n});\n"
+    }
+  ]
+}
